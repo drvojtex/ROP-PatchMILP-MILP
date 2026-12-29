@@ -1,3 +1,5 @@
+import hashlib
+import io
 import json
 
 import numpy as np
@@ -22,6 +24,21 @@ def test_hash_verification(initial_weights):
     initial_weights.write_bytes(b"invalid")
     with pytest.raises(ValueError, match="hash mismatch"):
         PatchMIL()
+
+
+def test_download_installs_only_verified_weights(tmp_path, monkeypatch):
+    dest = tmp_path / "weights" / "model.pth"
+    payload = b"synthetic model"
+    monkeypatch.setattr(weights, "MOBILE_WEIGHTS", dest)
+    monkeypatch.setattr(weights, "MOBILE_SHA256", hashlib.sha256(payload).hexdigest())
+    responses = iter([b"incomplete", payload])
+    monkeypatch.setattr(weights, "urlopen", lambda url, timeout: io.BytesIO(next(responses)))
+    with pytest.raises(ValueError, match="hash mismatch"):
+        weights.main()
+    assert not list(dest.parent.iterdir())
+    weights.main()
+    assert dest.read_bytes() == payload
+    weights.main()  # A verified file must be reusable offline.
 
 
 @pytest.mark.parametrize("cls", [MobileNetV3Small, PatchMIL])
@@ -116,9 +133,12 @@ def test_real_cpu_training_and_reports(initial_weights, cohort, tmp_path, monkey
     cache.shard(root, 0, 1)
     cache.audit(root)
     monkeypatch.setattr(training, "SPLIT", manifest)
-    parser = training.training_parser()
-    args = parser.parse_args(
+    monkeypatch.setattr(
+        "sys.argv",
         [
+            "train",
+            "--variant",
+            "mobile",
             "--data-root",
             str(root),
             "--device",
@@ -127,14 +147,11 @@ def test_real_cpu_training_and_reports(initial_weights, cohort, tmp_path, monkey
             "0",
             "--epochs",
             "1",
-            "--batch-size",
-            "4",
             "--output-root",
             str(tmp_path / "out"),
-        ]
+        ],
     )
-    args.variant = "mobile"
-    training.train(args)
+    training.main()
     folder = tmp_path / "out/mobile/fold_0"
     report = json.loads((folder / "results.json").read_text())
     assert report["best_epoch"] == 1
@@ -143,11 +160,11 @@ def test_real_cpu_training_and_reports(initial_weights, cohort, tmp_path, monkey
     assert len(report["testing"]["image_predictions"]) == 8
     assert len(report["testing"]["patient_predictions"]) == 4
     with pytest.raises(FileExistsError):
-        training.train(args)
+        training.main()
 
 
 def test_select_folds_and_reject_tampering(initial_weights, cohort, tmp_path, monkeypatch):
-    _, manifest = cohort
+    root, manifest = cohort
     monkeypatch.setattr(cv, "SPLIT", manifest)
     test = [r for r in cache.rows() if r.get("bin") == 4]
     for variant, cls in cv.MODELS.items():
@@ -180,11 +197,36 @@ def test_select_folds_and_reject_tampering(initial_weights, cohort, tmp_path, mo
                     ),
                 ),
             )
-    selection = cv.choose(tmp_path)
-    cv.write_json(tmp_path / "selection.json", selection)
+    rows = cache.rows()
+    for index, row in enumerate(rows):
+        if row["source"] == "timkovic":
+            cache.shard(root, index, len(rows))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "select",
+            "--root",
+            str(tmp_path),
+            "--data-root",
+            str(root),
+            "--device",
+            "cpu",
+            "--workers",
+            "0",
+        ],
+    )
+    cv.main()
+    selection = json.loads((tmp_path / "selection.json").read_text())
+    external = json.loads((tmp_path / "timkovic.json").read_text())
     for variant in cv.MODELS:
         model, selected = cv.load_selected(tmp_path, variant)
         assert selected["fold"] == 1 and not model.training
+        report = external["models"][variant]
+        assert report["selected"] == selected
+        assert report["overall"]["threshold"] == selected["threshold"]
+        assert report["overall"]["patients"] == report["overall"]["images"] == 2
+        assert report["pure_dg0_patient_subset"]["patients"] == 1
+        assert set(report["by_device"]) == {"D1", "D2"}
     (tmp_path / "mil/fold_1/best.pth").write_bytes(b"tampered")
     with pytest.raises(ValueError, match="changed"):
         cv.load_selected(tmp_path, "mil")

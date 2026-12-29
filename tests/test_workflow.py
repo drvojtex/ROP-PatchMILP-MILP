@@ -1,11 +1,16 @@
 """Check automation without submitting a job or contacting a remote service."""
 
+import io
+import logging
 import os
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 import yaml
+
+from rop_patchmilp_milp import timestamp_log
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,12 +21,28 @@ def test_workflow_permissions_and_coverage():
     assert workflow["permissions"] == {"contents": "read"}
     tests = workflow["jobs"]["test"]
     assert "permissions" not in tests
-    assert any("xml:coverage.xml" in step.get("run", "") for step in tests["steps"])
+    measure = next(
+        step["run"] for step in tests["steps"] if "xml:coverage.xml" in step.get("run", "")
+    )
+    assert "--cov-fail-under=81" in measure
     upload = workflow["jobs"]["codecov"]
     assert upload["needs"] == "test"
     assert "!= 'pull_request'" in upload["if"]
     assert upload["permissions"] == {"contents": "read", "id-token": "write"}
     assert upload["steps"][-1]["with"]["use_oidc"] == "true"
+
+
+def test_timestamp_log_preserves_blank_lines(monkeypatch, capsys):
+    logger = logging.getLogger("retina.classification")
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(logger, "propagate", False)
+    monkeypatch.setattr(logger, "level", logging.INFO)
+    monkeypatch.setattr("sys.stdin", io.StringIO("Epoch 1\n  \nEpoch 2"))
+    timestamp_log.main()
+    first, blank, last = capsys.readouterr().out.splitlines()
+    assert blank == ""
+    for line, epoch in [(first, 1), (last, 2)]:
+        datetime.strptime(line, f"[%Y-%m-%d %H:%M:%S%z] Epoch {epoch}")
 
 
 @pytest.mark.parametrize("file", ["submit_slurm.sh", "slurm_job.sh", "run_stage.sh"])

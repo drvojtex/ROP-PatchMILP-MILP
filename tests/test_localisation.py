@@ -6,7 +6,9 @@ import torch
 from rop_patchmilp_milp.analysis import early_rop350_eval as evaluation
 from rop_patchmilp_milp.analysis.attribution import top_fraction
 from rop_patchmilp_milp.analysis.graph_localisation import (
+    extend_trace,
     graph_mask_from_boxes,
+    secondary_trace,
     soft_top8_mask,
     trace_single_box,
 )
@@ -84,6 +86,39 @@ def test_singleton_and_joint_trace():
                 assert candidate.sum() <= budgets[key]
 
 
+def test_secondary_trace_requires_two_distinct_crops_and_one_connected_ridge():
+    positions = np.array([[140, 180], [216, 180], [500, 300]])
+    field = np.ones((720, 720), bool)
+    core = np.zeros_like(field)
+    wave = np.zeros(field.shape, np.float32)
+    wave[178:183, 120:240] = 0.9
+    wave[200:205, 120:145] = 1.0  # Brighter, but confined to the first crop.
+    ranked = [2, 0, 1]
+    mask, pair = secondary_trace(positions, ranked, core, wave, field)
+    assert pair == positions[:2].tolist()
+    assert mask[180, 120:240].all() and not mask[202].any()
+
+    # Two disconnected fragments cannot corroborate a singleton.
+    core[:, 170:180] = True
+    mask, pair = secondary_trace(positions, ranked, core, wave, field)
+    assert not mask.any() and not pair
+
+
+def test_trace_extension_respects_budget_and_field():
+    wave = np.zeros((100, 100), np.float32)
+    wave[50, 10:95] = 1.0
+    wave[35, 10:25] = 1.0
+    core = np.zeros_like(wave, bool)
+    core[50, 10] = True
+    roi = np.ones_like(core)
+    extended = extend_trace(core, roi, wave)
+    assert extended[50, 10:25].all()
+    assert not extended[35].any() and not extended[50, 90]
+    roi[:, 20:22] = False
+    assert not extend_trace(core, roi, wave)[:, 20:].any()
+    assert np.array_equal(extend_trace(core, roi, wave * 0.1), core)
+
+
 def test_ssplain_cpu():
     model = torch.nn.Sequential(torch.nn.Flatten(), torch.nn.Linear(4 * 8 * 8, 2)).eval()
     x = torch.linspace(0, 1, 4 * 8 * 8).reshape(4, 8, 8)
@@ -127,8 +162,8 @@ def test_merge_cohorts_and_reject_stale_shards(tmp_path, monkeypatch):
         evaluation.collect(tmp_path, cases, "wrong")
 
 
-def test_mask_overlay_uses_packed_bits(tmp_path, retina):
-    from rop_patchmilp_milp.analysis.figures import mask_overlay
+def test_mask_overlay_uses_packed_bits(tmp_path, retina, monkeypatch):
+    from rop_patchmilp_milp.analysis import figures
 
     image = tmp_path / "image.png"
     assert cv2.imwrite(str(image), retina[..., ::-1])
@@ -137,9 +172,10 @@ def test_mask_overlay_uses_packed_bits(tmp_path, retina):
     lesion[100, 100:102] = True
     pred = np.roll(lesion, 1, axis=1)
     np.savez(archive, annotation=np.packbits(lesion, axis=-1), current=np.packbits(pred, axis=-1))
-    output = tmp_path / "overlay.png"
-    mask_overlay(archive, image, "current", output)
+    output = tmp_path / "figures" / "overlay.png"
+    monkeypatch.setattr("sys.argv", ["overlay", str(archive), str(image), str(output)])
+    figures.main()
     overlay = cv2.imread(str(output))[..., ::-1]
     assert overlay[100, 100:103].tolist() == [[232, 77, 122], [146, 255, 90], [17, 196, 231]]
     with pytest.raises(ValueError, match="method"):
-        mask_overlay(archive, image, "missing", output)
+        figures.mask_overlay(archive, image, "missing", output)

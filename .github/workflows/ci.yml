@@ -28,7 +28,7 @@ jobs:
           ruff format --check src tests
           ruff check src tests
       - name: Test and measure branch coverage
-        run: python -m pytest --cov --cov-report=term-missing --cov-report=xml:coverage.xml
+        run: python -m pytest --cov --cov-fail-under=81 --cov-report=term-missing --cov-report=xml:coverage.xml
       - uses: actions/upload-artifact@v7
         with:
           name: coverage
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: coverage
-      - uses: codecov/codecov-action@v5
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: true
           files: coverage.xml

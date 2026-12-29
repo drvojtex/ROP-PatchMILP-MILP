@@ -102,6 +102,67 @@ def test_cached_inputs_and_corruption(cohort):
     assert not cache.valid_wavelet(image, cue)
 
 
+def test_precompute_cli_checks_manifest_and_repairs_only_its_shard(
+    cohort, initial_weights, monkeypatch, capsys
+):
+    root, manifest = cohort
+
+    def run(*options):
+        monkeypatch.setattr("sys.argv", ["prepare", "--data-root", str(root), *options])
+        cache.main()
+
+    run("--check-manifest")
+    assert "Manifest SHA-256" in capsys.readouterr().out
+    with pytest.raises(FileNotFoundError, match="cache"):
+        run("--audit")
+    rows = cache.rows()
+    image, wave = cache.paths(root, rows[0])
+    _, other = cache.paths(root, rows[1])
+    shard = ["--shard", "0", "--shards", str(len(rows))]
+    run(*shard)
+    assert cache.valid_wavelet(image, wave) and not other.exists()
+    wave.with_suffix(".json").write_text("{")
+    assert not cache.valid_wavelet(image, wave)
+    run(*shard)
+    assert cache.valid_wavelet(image, wave)
+    capsys.readouterr()
+    run(*shard)
+    assert "generated=0, checked=1" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        run("--shard", "4", "--shards", "4")
+    assert exc.value.code == 2
+    spec = json.loads(manifest.read_text())
+    spec["folds"][0]["test_bin"] = 0
+    manifest.write_text(json.dumps(spec))
+    with pytest.raises(ValueError, match="five-bin"):
+        run("--check-manifest")
+
+
+def test_input_errors_do_not_create_cached_features(cohort, monkeypatch):
+    root, _ = cohort
+    rows = cache.rows()
+    image, wave = cache.paths(root, rows[0])
+    data = RetinaDataset(root, rows, "mil")
+    with pytest.raises(FileNotFoundError, match="npy"):
+        data[0]
+    monkeypatch.setattr(
+        cache.wavelet_sobel, "model_heatmap_from_rgb", lambda rgb: np.full(rgb.shape[:2], np.nan)
+    )
+    with pytest.raises(ValueError, match="Invalid wavelet"):
+        cache.shard(root, 0, len(rows))
+    image.write_bytes(b"invalid")
+    with pytest.raises(ValueError, match="Unreadable image"):
+        cache.shard(root, 0, len(rows))
+    image.unlink()
+    with pytest.raises(FileNotFoundError):
+        cache.shard(root, 0, len(rows))
+    with pytest.raises(FileNotFoundError):
+        data[0]
+    with pytest.raises(ValueError, match="cohort"):
+        cache.audit(root, check_cache=False)
+    assert not wave.exists() and not wave.with_suffix(".json").exists()
+
+
 def test_rotations_apply_to_all_channels(cohort, monkeypatch):
     root, _ = cohort
     row = cache.rows()[0]
