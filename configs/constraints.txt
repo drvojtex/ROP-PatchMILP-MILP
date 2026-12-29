@@ -1,0 +1,10 @@
+# Python 3.11 research stack. Install the matching CPU or CUDA wheels first.
+torch==2.4.0
+torchvision==0.19.0
+numpy==1.26.4
+scipy==1.11.4
+scikit-learn==1.3.2
+scikit-image==0.23.2
+opencv-python-headless==4.9.0.80
+matplotlib==3.8.2
+Pillow==10.2.0

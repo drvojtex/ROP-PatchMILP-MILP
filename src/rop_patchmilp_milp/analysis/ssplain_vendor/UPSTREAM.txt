@@ -1,0 +1,5 @@
+Official SSplain reference implementation, pinned at
+https://github.com/neu-spiral/SSplain/commit/9171adc993424d795bf6597079a7dce21a6503a6
+
+MIT license in LICENSE. Local adaptation in core.py replaces the torchmetrics
+TotalVariation call with the equivalent per-image PyTorch L1 finite differences.

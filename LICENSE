@@ -1,0 +1,95 @@
+ROP-PatchMILP-MILP Noncommercial Research License 1.0
+
+1. Scope
+
+This license applies to the original ROP-PatchMILP-MILP software, scripts, tests,
+configuration files, documentation and illustrations distributed with this
+notice (the "Work"). The licensors are the respective holders of rights in
+the Work. All rights not expressly granted are reserved.
+
+The SSplain implementation in src/rop_patchmilp_milp/analysis/ssplain_vendor/ is
+excluded from the Work. Its MIT license and copyright notice are reproduced
+in that directory. Other third-party materials, dependencies, datasets and
+pretrained weights remain subject to their own terms.
+
+2. Research permission
+
+Subject to this license, the licensors grant you a worldwide, royalty-free,
+non-exclusive license under their copyrights to use, reproduce, modify and
+distribute the Work and adaptations of it solely for noncommercial research,
+including independent study, scientific evaluation, reproducibility studies
+and teaching related to that research. This permission includes publishing
+research findings and sharing research code under Section 4.
+
+2.1. Mandatory citation
+
+Every use of the Work or any part or adaptation of it under this license
+is conditional on citing the following article:
+
+Vojtech Drahy, Radek Marik, Eva Honetschlägerova, Lasse Lensu, Pavel
+Kozner and Heikki Kälviäinen. Weakly Supervised Lesion Localisation in
+Retinopathy of Prematurity Using Multiple Instance Learning and Graph
+Optimisation.
+
+Record the citation in the documentation for each project using the Work,
+including private research. Include it in every publication, preprint,
+report, presentation, teaching resource or software release that uses the
+Work or presents results obtained with it. For software, place the citation
+in the README or equivalent documentation. For presentations, a reference
+slide is sufficient.
+
+Until publication, cite the article as a manuscript in preparation. Once
+published, use the published bibliographic details, including the DOI if
+assigned, for subsequent uses and outputs. The ROP-PatchMILP-MILP entry in
+CITATION.bib provides the citation. Preserve that entry when distributing
+the Work or adaptations. A link to the repository alone is insufficient.
+
+3. Commercial use prohibited
+
+No commercial use of the Work or any part or adaptation of it is permitted
+under this license. Commercial use includes any use intended, in whole or
+in part, to obtain a direct or indirect commercial advantage, business
+benefit or monetary compensation for you or another party. This includes:
+
+* selling, licensing for a fee, renting or monetising the Work;
+* using it to develop, train, test, validate, improve or support a commercial
+  product, model, service or business process, including internal use;
+* providing paid services, consulting, contract research, clinical services
+  or hosted access using the Work;
+* using it for commercial research and development, including feasibility
+  studies, prototypes, pilots and evaluations for future commercial use.
+
+The restriction applies to every user, including universities, hospitals,
+charities, public bodies and non-profit organisations. It applies even when
+access is free, the project is described as research or the commercial
+beneficiary is a third party. If a project has both research and commercial
+purposes, it falls outside this license.
+
+4. Sharing and adaptations
+
+When sharing the Work, any substantial portion of it or an adaptation, you
+must retain all copyright and attribution notices, include this license in
+full and clearly identify any modifications. You must distribute the covered
+material under these same terms and may not grant any commercial rights to
+it. Recipients receive their permissions directly from the licensors.
+Separate third-party licenses and notices must be preserved.
+
+5. Limits and termination
+
+This license does not grant patent or trademark rights, rights to third-party
+materials or permission to use patient data. It does not restrict rights
+that applicable law grants independently of this license. It does not claim
+ownership of independently created implementations or research findings.
+
+Your rights under this license terminate automatically if you breach its
+terms. You must then stop using and distributing the Work and its
+adaptations under this license. Termination does not affect the rights of
+recipients who comply with the license.
+
+6. Disclaimer
+
+To the fullest extent permitted by law, the Work is provided "as is",
+without warranties of any kind, express or implied, including warranties
+of merchantability, fitness for a particular purpose and non-infringement.
+The licensors are not liable for claims, damages or other liabilities
+arising from the Work or its use, to the extent permitted by law.

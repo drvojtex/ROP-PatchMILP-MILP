@@ -1,0 +1,11 @@
+# Python 3.14.5, including the original statistical analysis versions.
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.8.0
+scikit-image==0.26.0
+opencv-python-headless==4.13.0.92
+torch==2.11.0
+torchvision==0.26.0
+Pillow==12.2.0
+pytest==9.0.3
+pytest-cov==7.1.0
